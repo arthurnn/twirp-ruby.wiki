@@ -1,13 +1,20 @@
-
-## Twirp Clients
-
-Instantiate a client with the service base url:
+Just like service definitions, clients are defined with the DSL, or [auto-generated from a .proto file](Code-Generation).
 
 ```ruby
-client = Example::HelloWorldClient.new("http://localhost:3000/twirp")
+class HelloWorldClient < Twirp::Client
+  package "example"
+  service "HelloWorld"
+  rpc :Hello, HelloRequest, HelloResponse, :ruby_method => :hello
+end
 ```
 
-Clients implement the same methods as the service handler. For example the client for `HelloWorldService` implements the `hello` method:
+Clients are instantiated with the service base url:
+
+```ruby
+client = HelloWorldClient.new("http://localhost:3000/twirp")
+```
+
+Clients implement the service RPC calls as methods on the client:
 
 ```ruby
 resp = client.hello(name: "World")
@@ -31,7 +38,7 @@ end
 
 #### Configure Clients with Faraday
 
-While Twirp takes care of routing, serialization and error handling, other advanced HTTP options can be configured with [Faraday](https://github.com/lostisland/faraday) middleware. Clients can be initialized with a Faraday connection. For example:
+While Twirp takes care of routing, serialization and error handling, other low-level HTTP options can be configured with [Faraday](https://github.com/lostisland/faraday) middleware. Clients can be initialized with a Faraday connection:
 
 ```ruby
 conn = Faraday.new(:url => 'http://localhost:3000/twirp') do |c|
@@ -50,12 +57,12 @@ Protobuf is used by default. To serialize with JSON, set the `content_type` opti
 
 ```ruby
 client = Example::HelloWorldClient.new(conn, content_type: "application/json")
-resp = client.hello(name: "World") # serialized with JSON
+resp = client.hello(name: "World") # request and response serialized as JSON
 ```
 
 #### Add-hoc JSON requests
 
-If you just want to make a few quick requests from the console, you can make a `ClientJSON` instance. This doesn't require a service definition at all, but in the other hand, request and response values are not validated. Responses are just a Hash with attributes.
+If you just want to make a few quick requests from the console, you can make a `Twirp::ClientJSON` instance. This doesn't require a service definition at all, but in the other hand, request and response values are not validated. Responses are just a Hash with attributes.
 
 ```ruby
 client = Twirp::ClientJSON.new(conn, package: "example", service: "HelloWorld")

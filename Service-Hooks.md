@@ -1,54 +1,48 @@
-In the lifecycle of a server request, Twirp starts by routing the request to a valid RPC method. If routing fails, the `on_error` hook is called with a bad_route error. If routing succeeds, the `before` hook is called before calling the RPC method handler, and then either `on_success` or `on_error` depending if the response is a Twirp error or not.
+Hooks allow injecting useful code during the lifecycle of a Twirp server request. 
 
 ```
 routing -> before -> handler -> on_success
                              -> on_error
 ```
 
-On every request, one and only one of `on_success` or `on_error` is called.
-
-
-If exceptions are raised, the `exception_raised` hook is called. The exceptioni is wrapped with an internal Twirp error, and if the `on_error` hook was not called yet, then it is called with the wrapped exception.
-
+One and only one of `on_success` or `on_error` is called per request. If exceptions are raised, the `exception_raised` hook is called before calling `on_error`.
 
 ```
 routing -> before -> handler
                      ! exception_raised -> on_error
 ```
 
-Hooks are setup in the service instance. For example:
+### Available hooks
+
+ * **before**: (block `|rack_env, env|`) Runs after the request is routed to an rpc method, but before calling the method handler. This is the only place to read the `rack_env` to access http request and middleware data, and can add more values to the Twirp `env`, for example authentication data like `env[:user_id]`. The Twirp `env` already has some routing info like `env[:rpc_method]`, `env[:input]` and env[`:input_class]`. Returning a `Twirp::Error` from the before hook immediately cancels the request.
+ * **on_success**: (block `|env|`) Runs after the rpc method is handled, unless it returned a `Twirp:Error` or raised an exception. The `env[:output]` contains the serialized message of class `env[:ouput_class]`.
+ * **on_error**: (block `|twerr, env|`) Runs on error responses, that is `bad_route` errors during routing, Twirp errors returned from before hooks or method handlers, or after an exception was raised. Raised exceptions are wrapped with `Twirp::Error.internal_with(e)`, that has code `internal` and the original exception is stored in `twerr.cause`.
+ * **exception_raised**: (block `|e, env|`) Runs if an exception was raised from the handler or any of the other hooks.
+
+### Example
 
 ```ruby
 svc = Example::HelloWorldService.new(handler)
 
 svc.before do |rack_env, env|
-  # Runs if properly routed to an rpc method, but before calling the method handler.
-  # This is the only place to read the Rack env to access http request and middleware data.
-  # The Twirp env has the same routing info as in the handler method, e.g. :rpc_method, :input and :input_class.
-  # Returning a Twirp::Error here cancels the request, and the error is returned instead.
-  # If an exception is raised, the exception_raised hook will be called followed by on_error.
   env[:user_id] = authenticate(rack_env)
+  env[:enviornment] = (ENV['ENVIRONMENT'] || :local).to_sym
 end
 
 svc.on_success do |env|
-  # Runs after the rpc method is handled, if it didn't return Twirp errors or raised exceptions.
-  # The env[:output] contains the serialized message of class env[:ouput_class].
-  # If an exception is raised, the exception_raised hook will be called.
-  success_count += 1
+  Stats.inc("requests.success")
 end
 
 svc.on_error do |twerr, env|
-  # Runs on error responses, that is:
-  #  * bad_route errors
-  #  * before filters returning Twirp errors or raising exceptions.
-  #  * hander methods returning Twirp errors or raising exceptions.
-  # Raised exceptions are wrapped with Twirp::Error.internal_with(e).
-  # If an exception is raised here, the exception_raised hook will be called.
-  error_count += 1
+  Stats.inc("requests.error.#{twerr.code}")
 end
 
 svc.exception_raised do |e, env|
-  # Runs if an exception was raised from the handler or any of the hooks.
-  puts "[Error] #{e}\n#{e.backtrace.join("\n")}"
+  if env[:environment] == :local
+    puts "[Exception] #{e}"
+    puts e.backtrace.join("\n")
+  else
+    ExceptionTracker.send(e)
+  end
 end
 ```

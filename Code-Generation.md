@@ -19,15 +19,15 @@ Twirp-Ruby includes a Golang plugin to allow protoc generate `.twirp.rb` files.
 
 Install Golang: https://golang.org/doc/install (in Mac you can also do `brew install go`).
 
-Then use `go get` to install the ruby_twirp protoc plugin:
+Then use `go get` to install the twirp_ruby protoc plugin:
 
 ```sh
-go get github.com/cyrusaf/ruby-twirp/protoc-gen-twirp_ruby
+go get github.com/twitchtv/twirp-ruby/protoc-gen-twirp_ruby
 ```
 
 ## Code Generation
 
-Once protoc and the twirp-ruby plugins are installed, you can generate messages and service definitions with the command:
+Once protoc and the twirp_ruby plugins are installed, you can generate messages and service definitions with the command:
 
 ```sh
 protoc --proto_path=. --ruby_out=. --twirp_ruby_out=. ./path/to/service.proto

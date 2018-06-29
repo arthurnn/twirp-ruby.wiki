@@ -1,4 +1,4 @@
-Just like service definitions, clients are defined with the DSL, or [auto-generated from a .proto file](Code-Generation).
+Clients may be defined using the `Twirp::Client` DSL, which just like service definitions can be [auto-generated from a .proto file](Code-Generation).
 
 ```ruby
 class HelloWorldClient < Twirp::Client
@@ -8,7 +8,7 @@ class HelloWorldClient < Twirp::Client
 end
 ```
 
-Clients are instantiated with the service base url:
+Clients can instantiated with the service base url:
 
 ```ruby
 client = HelloWorldClient.new("http://localhost:3000/twirp")
@@ -26,13 +26,41 @@ As an alternative, in case that a service method collides with a Ruby method, yo
 resp = client.rpc(:Hello, name: "World") # alternative
 ```
 
-If the request fails, the response has an `error` with a `Twirp::Error`. If the request succeeds, the response has `data` with an instance of the response message class.
+The response is a `Twirp::ClientResponse` object, that has the properties `data` and `error`. If the request succeeds `resp.data` is an instance of the response message class. If the request fails then `resp.error` is the `Twirp::Error` returned by the service or intermediary proxy.
 
 ```ruby
 if resp.error
-  puts resp.error # <Twirp::Error code:... msg:"..." meta:{...}>
+  puts resp.error # Twirp::Error
 else
-  puts resp.data  # <Example::HelloResponse: message:"Hello World">
+  puts resp.data  # HelloResponse
+end
+```
+
+The [Twirp::Error](https://github.com/twitchtv/twirp-ruby/blob/master/lib/twirp/error.rb) returned by the service can be inspected to decide how to handle the service error:
+
+```ruby
+if resp.error
+  case resp.error.code
+  when :not_found
+    puts "Not found: #{resp.error.msg}"
+  when :permission_denied
+    puts "Thou Shall No Pass!"
+  else
+    puts resp.error
+  end
+end
+```
+
+The remote service 4xx and 5xx errors are returned as `resp.error` values, but exceptions happening on the network level, driver or client are raised as exceptions.
+
+```ruby
+begin do
+  resp = client.rpc(:Hello, name: "World")
+  if resp.error
+    puts "Service failed with status 4xx or 5xx"
+  end
+rescue StandardError => e
+  puts "Something crashed on the client, Faraday connection or http adapter"
 end
 ```
 
@@ -48,8 +76,10 @@ conn = Faraday.new(:url => 'http://localhost:3000/twirp') do |c|
   c.use Faraday::Adapter::NetHttp # can use different HTTP libraries
 end
 
-client = Example::HelloWorldClient.new(conn)
+client = HelloWorldClient.new(conn)
 ```
+
+Faraday middleware is very powerful and can substantially modify HTTP requests and responses. Make sure not to use middleware that would conflict with the way Twirp clients encode and serialize requests. For example, do not use `Faraday::Request::UrlEncoded`, `Faraday::Request::Multipart`, `FaradayMiddleware::ParseJson`, `Faraday::Response::RaiseError`, etc.
 
 #### Protobuf or JSON
 
@@ -60,11 +90,18 @@ client = Example::HelloWorldClient.new(conn, content_type: "application/json")
 resp = client.hello(name: "World") # request and response serialized as JSON
 ```
 
-#### Add-hoc JSON requests
+#### Type-free Alternative: Add-Hoc ClientJSON
 
-If you just want to make a few quick requests from the console, you can make a `Twirp::ClientJSON` instance. This doesn't require a service definition at all, but in the other hand, request and response values are not validated. Responses are just a Hash with attributes.
+If you just want to make a few quick requests from the console, you can use a `Twirp::ClientJSON`. This doesn't require to use the service definition DSL, but in the other hand, request and response values are just a non-validated Hash with attributes.
 
 ```ruby
-client = Twirp::ClientJSON.new(conn, package: "example", service: "HelloWorld")
-resp = client.rpc(:Hello, name: "World") # serialized with JSON, resp.data is a plain Hash
+require 'twirp'
+host = 'http://localhost:3000/twirp'
+client = Twirp::ClientJSON.new(host, package: "example", service: "HelloWorld")
+resp = client.rpc(:Hello, name: "World") # serialized with JSON
+if resp.error
+  puts resp.error # Twirp::Error
+else
+  puts resp.data # Hash with plain attributes form the JSON response
+end
 ```

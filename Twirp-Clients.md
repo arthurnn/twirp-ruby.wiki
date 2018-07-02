@@ -1,3 +1,5 @@
+## Client Definition
+
 Clients may be defined using the `Twirp::Client` DSL, which can be [auto-generated from a .proto file](Code-Generation) (same as service definitions).
 
 ```ruby
@@ -13,14 +15,11 @@ end
 Clients can be instantiated with the service base url. 
 
 ```ruby
-client = HelloWorldClient.new("http://localhost:3000/twirp")
+base_url = "http://localhost:3000/twirp"
+client = HelloWorldClient.new(base_url)
 ```
 
-For more advanced HTTP setup, use a Faraday connection.
-
-### Configure HTTP connection with Faraday
-
-Twirp takes care of routing, serialization and error handling. Low-level HTTP behavior can be configured with [Faraday](https://github.com/lostisland/faraday) middleware. For example:
+For more advanced HTTP setup, use a [Faraday](https://github.com/lostisland/faraday) connection. For example:
 
 ```ruby
 conn = Faraday.new(:url => 'http://localhost:3000/twirp') do |c|
@@ -33,11 +32,19 @@ end
 client = HelloWorldClient.new(conn)
 ```
 
-Faraday middleware is very powerful and can substantially modify HTTP requests and responses. Make sure not to use middleware that would conflict with the way Twirp clients encode and serialize requests. For example, do not use `Faraday::Request::UrlEncoded`, `Faraday::Request::Multipart`, `FaradayMiddleware::ParseJson`, `Faraday::Response::RaiseError`, etc.
+Faraday middleware is very powerful and can substantially modify HTTP requests and responses. Make sure not to use middleware that conflicts with the way Twirp clients encode and serialize requests. For example, do not use `Faraday::Request::UrlEncoded`, `Faraday::Request::Multipart`, `FaradayMiddleware::ParseJson`, `Faraday::Response::RaiseError`, etc.
 
 ## Make RPC calls
 
-RPC calls are methods in the client. For example, the `HelloWorld` client has the method `.hello`:
+Use the `rpc` method with the request object, or the ruby method. The following calls are equivalent for a `HelloWorld` client:
+
+```ruby
+client.rpc(:Hello, HelloRequest.new(name: "World")) # generic rpc method
+client.hello(HelloRequest.new(name: "World")) # DSL method with message object
+client.hello(name: "World") # DSL method with message attributes
+```
+
+The response is a [Twirp::ClientResponse](https://github.com/twitchtv/twirp-ruby/blob/master/lib/twirp/client_resp.rb) object with the `data` and `error` properties. If the request succeeds, `resp.data` is an instance of the response message class. If the request fails, `resp.error` is the `Twirp::Error` returned by the service.
 
 ```ruby
 resp = client.hello(name: "World")
@@ -48,13 +55,7 @@ else
 end
 ```
 
-As an alternative, you can use the more general `.rpc` method in the client (e.g. `client.rpc(:Hello, name: "World")`). This is useful if a service RPC collides with a Ruby method like `to_s`.
-
-The response is a [Twirp::ClientResponse](https://github.com/twitchtv/twirp-ruby/blob/master/lib/twirp/client_resp.rb) object with the `data` and `error` properties. If the request succeeds, `resp.data` is an instance of the response message class. If the request fails, `resp.error` is the `Twirp::Error` returned by the service.
-
-### Twirp::Error responses
-
-The [Twirp::Error](https://github.com/twitchtv/twirp-ruby/blob/master/lib/twirp/error.rb) class has a well defined set of codes that can be inspected to decide how to handle the service error:
+The [Twirp::Error](https://github.com/twitchtv/twirp-ruby/blob/master/lib/twirp/error.rb) class has a well defined set of codes that can be used to decide how to handle the service error:
 
 ```ruby
 if resp.error

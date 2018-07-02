@@ -1,4 +1,4 @@
-Clients may be defined using the `Twirp::Client` DSL, which just like service definitions can be [auto-generated from a .proto file](Code-Generation).
+Clients may be defined using the `Twirp::Client` DSL, which can be [auto-generated from a .proto file](Code-Generation) (same as service definitions).
 
 ```ruby
 class HelloWorldClient < Twirp::Client
@@ -8,31 +8,22 @@ class HelloWorldClient < Twirp::Client
 end
 ```
 
-Clients can instantiated with the service base url:
+Clients are instantiated with a Faraday connection or the service base url. RPC calls are methods in the client:
 
 ```ruby
 client = HelloWorldClient.new("http://localhost:3000/twirp")
-```
-
-Clients implement the service RPC calls as methods on the client:
-
-```ruby
 resp = client.hello(name: "World")
 ```
 
-As an alternative, in case that a service method collides with a Ruby method, you can always use the more general `.rpc` method:
+As an alternative, you can use the more general `.rpc` method (e.g. `client.rpc(:Hello, name: "World")`) This is useful if a service RPC collides with a Ruby method like `to_s`.
 
-```ruby
-resp = client.rpc(:Hello, name: "World") # alternative
-```
-
-The response is a `Twirp::ClientResponse` object, that has the properties `data` and `error`. If the request succeeds `resp.data` is an instance of the response message class. If the request fails then `resp.error` is the `Twirp::Error` returned by the service or intermediary proxy.
+The response is a `Twirp::ClientResponse` object with the `data` and `error` properties. If the request succeeds `resp.data` is an instance of the response message class. If the request fails `resp.error` is the `Twirp::Error` returned by the service.
 
 ```ruby
 if resp.error
   puts resp.error # Twirp::Error
 else
-  puts resp.data  # HelloResponse
+  puts resp.data  # HelloResponse (response message class)
 end
 ```
 
@@ -64,7 +55,7 @@ rescue StandardError => e
 end
 ```
 
-#### Configure Clients with Faraday
+## Configure Clients with Faraday
 
 While Twirp takes care of routing, serialization and error handling, other low-level HTTP options can be configured with [Faraday](https://github.com/lostisland/faraday) middleware. Clients can be initialized with a Faraday connection:
 
@@ -81,7 +72,7 @@ client = HelloWorldClient.new(conn)
 
 Faraday middleware is very powerful and can substantially modify HTTP requests and responses. Make sure not to use middleware that would conflict with the way Twirp clients encode and serialize requests. For example, do not use `Faraday::Request::UrlEncoded`, `Faraday::Request::Multipart`, `FaradayMiddleware::ParseJson`, `Faraday::Response::RaiseError`, etc.
 
-#### Protobuf or JSON
+## Protobuf or JSON
 
 Protobuf is used by default. To serialize with JSON, set the `content_type` option as 2nd argument:
 
@@ -90,14 +81,16 @@ client = Example::HelloWorldClient.new(conn, content_type: "application/json")
 resp = client.hello(name: "World") # request and response serialized as JSON
 ```
 
-#### Type-free Alternative: Add-Hoc ClientJSON
+## Type-free Alternative: Add-Hoc ClientJSON
 
-If you just want to make a few quick requests from the console, you can use a `Twirp::ClientJSON`. This doesn't require to use the service definition DSL, but in the other hand, request and response values are just a non-validated Hash with attributes.
+If you just want to make a few quick requests from the console, you can use a `Twirp::ClientJSON`. This doesn't require to use the service definition DSL, but in the other hand, request and response values are non-validated attributes in a Hash:
 
 ```ruby
 require 'twirp'
+
 host = 'http://localhost:3000/twirp'
 client = Twirp::ClientJSON.new(host, package: "example", service: "HelloWorld")
+
 resp = client.rpc(:Hello, name: "World") # serialized with JSON
 if resp.error
   puts resp.error # Twirp::Error
@@ -105,3 +98,5 @@ else
   puts resp.data # Hash with plain attributes form the JSON response
 end
 ```
+
+This script could be copy-pasted in the console without even knowing about the service .proto definition.

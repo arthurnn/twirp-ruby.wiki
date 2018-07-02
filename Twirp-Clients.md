@@ -28,7 +28,6 @@ conn = Faraday.new(:url => 'http://localhost:3000/twirp') do |c|
   c.use Faraday::Response::Logger # log to STDOUT
   c.use Faraday::Adapter::NetHttp # can use different HTTP libraries
 end
-
 client = HelloWorldClient.new(conn)
 ```
 
@@ -39,12 +38,13 @@ Faraday middleware is very powerful and can substantially modify HTTP requests a
 Use the `rpc` method with the request object, or the ruby method. The following calls are equivalent for a `HelloWorld` client:
 
 ```ruby
+# Equivalent RPC calls
 client.rpc(:Hello, HelloRequest.new(name: "World")) # generic rpc method
 client.hello(HelloRequest.new(name: "World")) # DSL method with message object
 client.hello(name: "World") # DSL method with message attributes
 ```
 
-The response is a [Twirp::ClientResponse](https://github.com/twitchtv/twirp-ruby/blob/master/lib/twirp/client_resp.rb) object with the `data` and `error` properties. If the request succeeds, `resp.data` is an instance of the response message class. If the request fails, `resp.error` is the `Twirp::Error` returned by the service.
+The response is a [Twirp::ClientResponse](https://github.com/twitchtv/twirp-ruby/blob/master/lib/twirp/client_resp.rb) object with the properties `data` (success) and `error` (failure).
 
 ```ruby
 resp = client.hello(name: "World")
@@ -55,9 +55,10 @@ else
 end
 ```
 
-The [Twirp::Error](https://github.com/twitchtv/twirp-ruby/blob/master/lib/twirp/error.rb) class has a well defined set of codes that can be used to decide how to handle the service error:
+The [Twirp::Error](https://github.com/twitchtv/twirp-ruby/blob/master/lib/twirp/error.rb) has a well defined set of error codes useful for inspection:
 
 ```ruby
+resp = client.hello(name: "World")
 if resp.error
   case resp.error.code
   when :not_found
@@ -70,7 +71,7 @@ if resp.error
 end
 ```
 
-Service 4xx and 5xx errors are returned as `resp.error` values, but exceptions happening on the network level, driver or client are raised as exceptions.
+Service 4xx and 5xx errors are returned as `resp.error` values. But exceptions happening on the network level are raised as exceptions:
 
 ```ruby
 begin do

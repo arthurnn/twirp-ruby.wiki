@@ -1,4 +1,4 @@
-Twirp already takes care of HTTP routing and serialization, you don't really need to test that part, insteadof that, focus on testing the handler using the method `.call_rpc(rpc_method, attrs={}, env={})` on the service:
+Twirp already takes care of HTTP routing and serialization, you don't really need to test that part. To allow your tests to focus on the handler (your code), twirp services have the method `.call_rpc(rpc_method, attrs={}, env={}, req_opts={})`, that calls your handler with the same arguments.
 
 ```ruby
 require 'minitest/autorun'

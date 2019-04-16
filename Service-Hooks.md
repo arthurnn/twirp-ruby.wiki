@@ -46,3 +46,30 @@ svc.exception_raised do |e, env|
   end
 end
 ```
+
+### Before routed: Rack Middleware
+
+If for some reason you need to run code before the Twirp service routes the request, then you should use standard Rack Middleware.
+
+For example:
+
+```ruby
+class MyMiddleware
+  def initialize(app)
+    @app = app       
+  end                
+
+  def call(rack_env)      
+    # do some stuff and decide to return an early Twirp error
+    if not_cool(env)
+      twerr = Twirp::Error.invalid_argument("not cool", foo: "bar-meta")
+      return Twirp::Service.error_response(twerr)
+    end
+
+    rack_env["mystaff"] = "foobar" # this is available in before hooks
+    @app.call(rack_env)   
+  end                
+end
+```
+
+A `Twirp::Service` is also Rack Middleware, and the `before` hook has access to the `rack_env`. If your middleware adds data into the `rack_env`, that will be available in the `before` hook. The `before` hook could also add it to the Twirp `env`, so that data is also available in method handlers.

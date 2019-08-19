@@ -1,14 +1,12 @@
-Twirp doesn't have built in logging functionality, but it is Rack application and also highly customizable through [service hooks](Service-Hooks). In other words, Twirp doesn't have configuration, but you can plug it your logging  functionality using Rack middleware or request life-cycle hooks.
+Twirp does not provide a logger, but logs can be implemented either by using Rack middleware or by using request life-cycle hooks. Is the same as any other integration like server stats, error reporting or generic authorization checks.
 
-This is also true for server stats, error reporting and authorization checks.
-
-Here are a few examples to configure logging that could work for you.
+Here are a few examples to configure logging.
 
 ### Setup example
 
-A Twirp-Ruby [service handler](Service-Handlers) can be mounted as a Rack app in many different ways. But to have specific examples, we will define a [rakup config.ru](https://github.com/rack/rack/wiki/(tutorial)-rackup-howto) file that could be easily deployed to [Heroku](https://devcenter.heroku.com/articles/rack).
+There are many ways to mount a Twirp-Ruby [service handler](Service-Handlers) as a Rack app. One of those ways is by making a [rakup config.ru](https://github.com/rack/rack/wiki/(tutorial)-rackup-howto) file. This example could be easily deployed as a [Heroku Rack App](https://devcenter.heroku.com/articles/rack), and works as example for other configuration.
 
-A `config.ru` file with no customization:
+This `config.ru` file mounts the example `HelloWorldHandler` as a Rack app.
 
 ```ruby
 require './helloworld' # your service definition and handler
@@ -18,21 +16,13 @@ service = HelloWorld::HelloWorldService.new(handler)
 run service
 ```
 
-### Using the logger in the service handler
-
-If the logger is a global variable, you can require and access it from your service handler implementation. If you don't like using globals, you can use dependency injection; define a `@logger` variable in your handler, and initialize it on the constructor:
-
-```ruby
-logger = Logger.new('log/app.log')
-handler = HelloWorldHandler.new(logger)
-```
-
 ### Log every request with Rack Middleware
 
 The simplest way to log every request is using [Rack::CommonLogger](https://github.com/rack/rack/blob/master/lib/rack/common_logger.rb) middleware, which prints every request in the [Apache common log format](http://httpd.apache.org/docs/1.3/logs.html#common):
 
 ```ruby
 require './helloworld' # your service definition and handler
+require 'logger'
 
 logger = Logger.new('log/app.log')
 use Rack::CommonLogger, logger
@@ -42,7 +32,7 @@ service = HelloWorld::HelloWorldService.new(handler)
 run service
 ```
 
-The "caveat" for using Rack middleware is that it works on the HTTP level, which doesn't give you specific information about the Twirp service. Error responses will have the HTTP status (`404`, `400`, `500`, etc.) but not the specific Twirp error code (`not_found`, `invalid_argument`, `internal`, etc.). But this may be fine in your case. Example logged requests will look like this:
+The caveat for using Rack middleware is that it works on the HTTP level, which doesn't have some specific information about the Twirp service; error responses have the HTTP status code (`404`, `400`, `500`, etc.) but not the specific Twirp error code (`not_found`, `invalid_argument`, `internal`, etc.). This may be fine in most cases. Example logged requests look like this:
 
 ```
 127.0.0.1 - foo [10/Oct/2000:13:55:36 -0700] "POST /twirp/example.HelloWorld/Hello HTTP/1.0" 200 2326
@@ -51,7 +41,7 @@ The "caveat" for using Rack middleware is that it works on the HTTP level, which
 
 ### Custom logging with Service Hooks
 
-Twirp service hooks give you greater visibility on the different request parameters. The following example logs every request with the time it took to complete.
+Twirp service hooks have access to the serialized request parameters and other information from `env`. The following example logs every request with the time it took to complete.
 
 ```ruby
 # Setup a Twirp service with hooks to log every request.
@@ -91,6 +81,7 @@ end
 Use the method `setup_logging_hooks` on the servie in the `config.ru` file:
 
 ```ruby
+require 'logger'
 require './helloworld' # your service definition and handler
 
 logger = Logger.new('log/app.log')
@@ -101,5 +92,14 @@ setup_logging_hooks(service, logger)
 run service
 ```
 
-This approach requires more thinking, but you have full control over what is being logged and its format. The Twirp `env` passed to the hooks has information about the request `env[:rpc_method]` and `env[:input]`, and the response `env[:output]`. If you want you can also log the request and/or response parameters with that, maybe filtering protected parameters like `:password`.
+This approach requires more thinking, but it grants full control. The Twirp `env` passed to the hooks has information about the request `env[:rpc_method]` and `env[:input]`, and the response `env[:output]`. If you want you could include the request and response parameters in the logs, maybe filtering protected parameters like `:password` or any other logic as needed.
+
+### Using the logger in the service handler
+
+If the logger is a global variable, then simply access that logger from the handler methods. But maybe a better approach is to use dependency injection; define a `@logger` variable in your handler, and initialize it on the constructor:
+
+```ruby
+logger = Logger.new('log/app.log')
+handler = HelloWorldHandler.new(logger)
+```
 

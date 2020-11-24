@@ -96,20 +96,18 @@ resp = client.hello(name: "World") # request and response serialized as JSON
 
 ## Using Twirp::ClientJSON as a type-free alternative: 
 
-If you just want to make a few quick requests from the console, you can use a `Twirp::ClientJSON`. This doesn't require the service definition DSL, but in the other hand, request and response values are just key-values in a Hash:
+If you just want to make a few quick requests from the console and you don't have the proto file or code generator at hand, you can use a `Twirp::ClientJSON`. This doesn't require the service definition DSL, requests are free form key-values.
 
 ```ruby
 require 'twirp'
 
 host = 'http://localhost:3000/twirp'
-client = Twirp::ClientJSON.new(host, package: "example", service: "HelloWorld")
+client = Twirp::ClientJSON.new(host, package: "example", service: "HelloWorld", strict: true)
 
-resp = client.rpc(:Hello, name: "World") # serialized with JSON
+resp = client.rpc(:Hello, name: "World") # serialized as application/json; strict=true
 if resp.error
   puts resp.error # Twirp::Error
 else
-  puts resp.data # Hash with plain attributes form the JSON response
+  puts resp.data # Hash with plain attributes form the JSON response (untyped response)
 end
 ```
-
-This script could be copy-pasted in the console without even knowing about the service `.proto` definition.

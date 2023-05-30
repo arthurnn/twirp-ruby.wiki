@@ -22,7 +22,7 @@ Install Golang: https://golang.org/doc/install (in Mac you can also do `brew ins
 Then use `go get` to install the twirp_ruby protoc plugin:
 
 ```sh
-go get github.com/twitchtv/twirp-ruby/protoc-gen-twirp_ruby
+go get github.com/arthurnn/twirp-ruby/protoc-gen-twirp_ruby
 ```
 
 ## Code Generation
